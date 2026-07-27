@@ -1,0 +1,66 @@
+{
+  "generated_by": "Enterprise Metadata Governance Engine",
+  "version": "1.0",
+  "modules": [
+    {
+      "display_name": "Customers",
+      "api_name": "Customers",
+      "fields": [
+        {
+          "field_label": "Customer Name",
+          "api_name": "Customer_Name",
+          "data_type": "text",
+          "custom_field": false
+        },
+        {
+          "field_label": "Primary Program",
+          "api_name": "Primary_Program",
+          "data_type": "lookup",
+          "custom_field": true,
+          "lookup": {
+            "module": {
+              "display_name": "Programs",
+              "api_name": "Programs"
+            }
+          }
+        },
+        {
+          "field_label": "Customer Status",
+          "api_name": "Customer_Status",
+          "data_type": "picklist",
+          "custom_field": true
+        }
+      ]
+    },
+    {
+      "display_name": "Projects",
+      "api_name": "Projects",
+      "fields": [
+        {
+          "field_label": "Project Name",
+          "api_name": "Project_Name",
+          "data_type": "text",
+          "custom_field": false
+        },
+        {
+          "field_label": "Business Unit",
+          "api_name": "Business_Unit",
+          "data_type": "lookup",
+          "custom_field": true,
+          "lookup": {
+            "module": {
+              "display_name": "Organizations",
+              "api_name": "Organizations"
+            }
+          }
+        },
+        {
+          "field_label": "Project Status",
+          "api_name": "Project_Status",
+          "data_type": "picklist",
+          "custom_field": true
+        }
+      ]
+    }
+  ]
+}
