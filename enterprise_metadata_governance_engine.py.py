@@ -1,16 +1,16 @@
 """
 02_audit_permissions.py
-Reads zoho_metadata.json and the Excel access matrix, then creates a
+Reads platform_metadata.json and the Excel access matrix, then creates a
 read-only CSV of field-permission findings.
 
 Improvements:
-- Fixes module labels like "Volunteers (Volunteers)"
+- Fixes module labels like "Personnels (Personnels)"
 - Uses exact matching first
 - Uses high-confidence fuzzy matching second
 - Uses exact reviewed API-name overrides for grouped modules
 - Flags ambiguous fuzzy matches instead of guessing
 - Deduplicates profile/module/field targets across overlapping groups
-- Applies SEC-01 Volunteer Coordinator special rules exactly
+- Applies SEC-01 Operations Manager special rules exactly
 """
 
 import csv
@@ -45,8 +45,8 @@ STOP_WORDS = {
 }
 
 SYNONYMS = {
-    "diagnoses": "diagnosis",
-    "medications": "medication",
+    "classifications": "classification",
+    "managed_items": "managed_item",
     "documents": "document",
     "allergies": "allergy",
     "consents": "consent",
@@ -63,25 +63,25 @@ SYNONYMS = {
 # BUSINESS GROUP OVERRIDES
 # These matrix groups describe collections of fields rather
 # than one exact field. Values may be exact API names or
-# business keywords used against live Zoho field metadata.
+# business keywords used against live Platform field metadata.
 # ============================================================
 
 GROUP_OVERRIDES = {
-    # FG-1: Current Medications is a related-list module. These are all
+    # FG-1: Current Managed_Items is a related-list module. These are all
     # five business fields in that module; system/audit fields are excluded.
-    ("FG-1", "Current_Medications1"): [
-        "Medication",
-        "Dose",
-        "Route",
-        "Time",
-        "Purpose",
+    ("FG-1", "Current_Items"): [
+        "Managed_Item",
+        "Item_Value",
+        "Item_Type",
+        "Effective_Time",
+        "Business_Purpose",
     ],
 
     # FG-5: Only fields clearly related to sensitive consent/authorization
     # handling are included. Generic fields such as Status, File_Link,
     # Record_Image, Document_Type, and Expiration_Date are deliberately
     # excluded until a business owner confirms them.
-    ("FG-5", "Participant_Documents"): [
+    ("FG-5", "Business_Documents"): [
         "Sensitive_Document_Fag",
         "Consent_Status",
         "Authorization_Type",
@@ -91,19 +91,19 @@ GROUP_OVERRIDES = {
 
     # FG-6: Exact financial/grant fields. Campaign_Source is deliberately
     # excluded because it is marketing attribution, not a donor aggregate.
-    ("FG-6", "Grants"): [
-        "Amount_Applied_For",
-        "Amount_Received",
-        "Grant_Status",
-        "Award_Date",
-        "Funder_Foundation",
-        "Source_Organization",
+    ("FG-6", "Projects"): [
+        "Estimated_Budget",
+        "Approved_Budget",
+        "Project_Status",
+        "Approval_Date",
+        "Business_Unit",
+        "Source_System",
     ],
 }
 
 # Exact fields that must never be selected by a broad override.
 EXCLUDED_OVERRIDE_FIELDS = {
-    ("FG-5", "Participant_Documents"): {
+    ("FG-5", "Business_Documents"): {
         "Record_Image",
         "File_Link",
         "Status",
@@ -126,7 +126,7 @@ def find_workbook():
     if exact.exists():
         return exact
 
-    matches = list(Path(".").glob("SampleCRM*Access*Matrix*.xlsx"))
+    matches = list(Path(".").glob("SamplePlatform*Access*Matrix*.xlsx"))
 
     if len(matches) == 1:
         return matches[0]
@@ -242,7 +242,7 @@ def split_items(value):
 def module_candidates(value):
     """
     Return likely module names from text such as:
-    Volunteers (Volunteers)
+    Personnels (Personnels)
     """
     value = str(value or "").strip()
     results = [value]
@@ -523,7 +523,7 @@ def match_fields(fields, representatives, group_id, module_api_name):
 
         if selected:
             # Missing override names are not fatal; they remain visible in
-            # the source dictionary for review if the CRM schema changes.
+            # the source dictionary for review if the Platform schema changes.
             return list(selected.values()), [], []
 
     for representative in representatives:
@@ -612,11 +612,11 @@ def desired_permission(rules, field, group_id, profile_name):
     profile_key = normalize(profile_name)
 
     # SEC-01 FG-4 special rule:
-    # Volunteer Coordinator receives RW on background-check status/date/
+    # Operations Manager receives RW on background-check status/date/
     # expiration/consent fields and RO on reference fields.
     if (
         group_id == "FG-4"
-        and profile_key == normalize("Volunteer Coordinator")
+        and profile_key == normalize("Operations Manager")
     ):
         background_check_fields = {
             "Background_Check_Status",
@@ -635,10 +635,10 @@ def desired_permission(rules, field, group_id, profile_name):
         return "hidden"
 
     # SEC-01 FG-2 special rule:
-    # Volunteer Coordinator receives RO only for emergency/allergy fields.
+    # Operations Manager receives RO only for emergency/allergy fields.
     if (
         group_id == "FG-2"
-        and profile_key == normalize("Volunteer Coordinator")
+        and profile_key == normalize("Operations Manager")
     ):
         if "allergy" in api_lower or "emergency" in api_lower:
             return "read_only"
@@ -646,10 +646,10 @@ def desired_permission(rules, field, group_id, profile_name):
         return "hidden"
 
     # SEC-01 FG-5 special rule:
-    # Volunteer Coordinator receives RO only for photo-release fields.
+    # Operations Manager receives RO only for photo-release fields.
     if (
         group_id == "FG-5"
-        and profile_key == normalize("Volunteer Coordinator")
+        and profile_key == normalize("Operations Manager")
     ):
         if (
             ("photo" in api_lower and "release" in api_lower)
@@ -725,7 +725,7 @@ def blank_finding(run_time, policy, profile_name, status):
 def audit():
     if not METADATA_FILE.exists():
         raise FileNotFoundError(
-            "zoho_metadata.json not found. Run 01_build_metadata.py first."
+            "platform_metadata.json not found. Run the metadata collection step first."
         )
 
     workbook_path = find_workbook()
@@ -775,7 +775,7 @@ def audit():
                     ),
                 )
                 row["recommended_action"] = (
-                    "Verify the live Zoho profile name."
+                    "Verify the live platform profile name."
                 )
                 findings.append(row)
                 continue
@@ -944,7 +944,7 @@ def write_report(findings):
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = OUTPUT_DIR / (
-        f"zoho_field_security_audit_{stamp}.csv"
+        f"platform_security_audit_{stamp}.csv"
     )
 
     columns = [
@@ -1003,7 +1003,7 @@ def main():
             print(f"{status}: {counts[status]}")
 
         print(f"\nAudit report: {path.resolve()}")
-        print("No Zoho changes were made.")
+        print("No Platform changes were made.")
 
     except Exception as error:
         print(f"\nFAILED: {error}")
