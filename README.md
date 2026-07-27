@@ -118,7 +118,7 @@ M.S. Business Cybersecurity Management
 Interested in Governance, Risk & Compliance, Security Assurance, Python Automation, and Enterprise Security Engineering.
 
 - GitHub: https://github.com/Mkjones10
-- LinkedIn: https://www.linkedin.com/in/maxine-jones
+- LinkedIn: [https://www.linkedin.com/in/maxine-jones](https://www.linkedin.com/in/maxinekjones/)
 
 ---
 
