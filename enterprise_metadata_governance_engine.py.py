@@ -1,5 +1,5 @@
 """
-02_audit_permissions.py
+enterprise_metadata_governance_engine.py
 Reads platform_metadata.json and the Excel access matrix, then creates a
 read-only CSV of field-permission findings.
 
@@ -63,10 +63,10 @@ SYNONYMS = {
 # BUSINESS GROUP OVERRIDES
 # These matrix groups describe collections of fields rather
 # than one exact field. Values may be exact API names or
-# business keywords used against live Platform field metadata.
+# business keywords used against live platform field metadata.
 # ============================================================
 
-GROUP_OVERRIDES = {
+FIELD_GROUP_DEFINITIONS = {
     # FG-1: Current Managed_Items is a related-list module. These are all
     # five business fields in that module; system/audit fields are excluded.
     ("FG-1", "Current_Items"): [
@@ -102,7 +102,7 @@ GROUP_OVERRIDES = {
 }
 
 # Exact fields that must never be selected by a broad override.
-EXCLUDED_OVERRIDE_FIELDS = {
+EXCLUDED_FIELD_GROUP_MEMBERS = {
     ("FG-5", "Business_Documents"): {
         "Record_Image",
         "File_Link",
@@ -126,7 +126,7 @@ def find_workbook():
     if exact.exists():
         return exact
 
-    matches = list(Path(".").glob("SamplePlatform*Access*Matrix*.xlsx"))
+    matches = list(Path(".").glob("sample_security_matrix*.xlsx"))
 
     if len(matches) == 1:
         return matches[0]
@@ -486,13 +486,13 @@ def match_fields(fields, representatives, group_id, module_api_name):
     unmatched = []
 
     override_api_names = set(
-        GROUP_OVERRIDES.get(
+        FIELD_GROUP_DEFINITIONS.get(
             (group_id, module_api_name),
             [],
         )
     )
 
-    excluded_api_names = EXCLUDED_OVERRIDE_FIELDS.get(
+    excluded_api_names = EXCLUDED_FIELD_GROUP_MEMBERS.get(
         (group_id, module_api_name),
         set(),
     )
@@ -523,7 +523,7 @@ def match_fields(fields, representatives, group_id, module_api_name):
 
         if selected:
             # Missing override names are not fatal; they remain visible in
-            # the source dictionary for review if the Platform schema changes.
+            # the source dictionary for review if the platform schema changes.
             return list(selected.values()), [], []
 
     for representative in representatives:
@@ -944,7 +944,7 @@ def write_report(findings):
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = OUTPUT_DIR / (
-        f"platform_security_audit_{stamp}.csv"
+        f"metadata_permission_report_{stamp}.csv"
     )
 
     columns = [
@@ -1003,7 +1003,7 @@ def main():
             print(f"{status}: {counts[status]}")
 
         print(f"\nAudit report: {path.resolve()}")
-        print("No Platform changes were made.")
+        print("No platform changes were made.")
 
     except Exception as error:
         print(f"\nFAILED: {error}")
